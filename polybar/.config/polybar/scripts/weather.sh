@@ -7,31 +7,57 @@ STEP_DELAY=0.3
 REFRESH_SECONDS=900
 LOCATION_ICON=""
 
-format_location() {
-  perl -CS -Mutf8 -pe 's/^\s+|\s+$//g; s/,.*$//; s/^\s+|\s+$//g; s/^(.)/uc($1)/e'
+# Use Munich when the desktop has no usable city-level location.
+FALLBACK_LOCATION="Munich,%20Germany"
+
+current_coordinates() {
+  timeout 8s /usr/bin/python3 - 2>/dev/null <<'PYTHON'
+import gi
+
+gi.require_version("Geoclue", "2.0")
+from gi.repository import Geoclue
+
+client = Geoclue.Simple.new_sync("polybar-weather", Geoclue.AccuracyLevel.CITY)
+location = client.get_location()
+if location is None or not 0 <= location.get_accuracy() <= 15_000:
+    raise SystemExit(1)
+
+latitude = location.get_latitude()
+longitude = location.get_longitude()
+if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+    raise SystemExit(1)
+
+print(f"~{latitude:.2f},{longitude:.2f}")
+PYTHON
 }
 
 fetch_weather() {
-  local response location temperature
+  local lookup response reading
 
   if ! command -v curl >/dev/null 2>&1; then
     return 1
   fi
 
-  response="$(curl -fsS --max-time 8 'https://wttr.in/?format=%l:+%t' 2>/dev/null)" || return 1
-  [ -n "$response" ] || return 1
+  lookup="$(current_coordinates)" || lookup="$FALLBACK_LOCATION"
+  response="$(curl -fsS --max-time 8 "https://wttr.in/${lookup}?format=j1" 2>/dev/null)" || return 1
 
-  location="${response%%:*}"
-  temperature="${response#*:}"
+  reading="$(/usr/bin/python3 -c '
+import json
+import sys
 
-  location="${location//+/ }"
-  temperature="${temperature//+/}"
+try:
+    weather = json.load(sys.stdin)
+    city = weather["nearest_area"][0]["areaName"][0]["value"].strip()
+    temperature = int(weather["current_condition"][0]["temp_C"])
+except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+    raise SystemExit(1)
 
-  location="$(printf '%s' "$location" | format_location)"
-  [ -n "$location" ] || return 1
-  [ -n "$temperature" ] || return 1
+if not city:
+    raise SystemExit(1)
+print(f"{city} {temperature}°C")
+' <<< "$response")" || return 1
 
-  printf '%s %s %s' "$LOCATION_ICON" "$location" "$temperature"
+  printf '%s %s' "$LOCATION_ICON" "$reading"
 }
 
 render_window() {
@@ -62,13 +88,12 @@ while true; do
 
   if [ -z "$current_text" ] || [ $((now - last_refresh)) -ge "$REFRESH_SECONDS" ]; then
     new_text="$(fetch_weather)" || new_text=""
+    last_refresh="$now"
 
     if [ -n "$new_text" ]; then
       current_text="$new_text"
-      last_refresh="$now"
     elif [ -z "$current_text" ]; then
       current_text="${LOCATION_ICON} weather N/A"
-      last_refresh="$now"
     fi
   fi
 
