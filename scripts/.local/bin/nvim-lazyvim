@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+nvim="$HOME/.local/opt/nvim-0.12.7/bin/nvim"
+if [[ ! -x "$nvim" ]]; then
+  printf 'Run setup-dev-tools to install Neovim for LazyVim.\n' >&2
+  exit 1
+fi
+export PATH="$HOME/.local/bin:$PATH"
+export NVIM_APPNAME=nvim-lazyvim
+exec "$nvim" "$@"

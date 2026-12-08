@@ -41,5 +41,8 @@ for pkg in "${STOW_PACKAGES[@]}"; do
   fi
 done
 
+"$DOTFILES_DIR/scripts/.local/bin/setup-dev-tools"
+"$DOTFILES_DIR/dictation/.local/bin/setup-nerd-dictation" --ptt-only
+
 echo "Done."
 echo "Log out and back in to make sure everything is fully applied."

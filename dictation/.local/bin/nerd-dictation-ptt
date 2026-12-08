@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+nerd="$HOME/.local/bin/nerd-dictation"
+runtime="${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}}/nerd-dictation-ptt"
+cookie="$runtime/cookie"
+whisper="$HOME/.local/opt/dictation-whisper"
+whisper_active="$runtime/whisper"
+released="$runtime/released"
+mkdir -p -m 700 "$runtime"
+
+case "${1:-}" in
+  start)
+    exec 9>"$runtime/lock"
+    flock -n 9 || exit 0
+    trap 'rm -f -- "$cookie" "$whisper_active" "$released"' EXIT
+    rm -f -- "$cookie" "$whisper_active" "$released"
+    window=$(xdotool getactivewindow)
+    if [[ -f "$whisper/model-ready" && -x "$whisper/bin/python" ]]; then
+      touch "$whisper_active"
+      if ! transcript=$("$whisper/bin/python" \
+        "$HOME/.local/share/nerd-dictation/whisper.py" "$released"); then
+        notify-send 'Whisper dictation failed' 'Run setup-whisper-dictation to repair the local model.'
+        exit 1
+      fi
+    else
+      model="$HOME/.config/nerd-dictation/models/en-ptt"
+      if [[ ! -d "$model" ]]; then
+        notify-send 'Push-to-talk needs a speech model' 'Run setup-whisper-dictation to install it.'
+        exit 1
+      fi
+      transcript=$(timeout 120 "$nerd" begin --cookie "$cookie" --output STDOUT \
+        --vosk-model-dir="$model")
+    fi
+    if [[ -n "$transcript" && "$(xdotool getactivewindow)" == "$window" ]]; then
+      printf '%s' "$transcript" | tr '\r\n\t' '   ' | xclip -selection primary -in 9>&-
+      xdotool key --clearmodifiers Shift+Insert
+    fi
+    ;;
+  stop)
+    # A very short press can release before Vosk creates the cookie.
+    for attempt in {1..20}; do
+      if [[ -f "$whisper_active" ]]; then
+        touch "$released"
+        exit 0
+      fi
+      [[ -s "$cookie" ]] && break
+      flock -n "$runtime/lock" true && exit 0
+      sleep 0.05
+    done
+    [[ -s "$cookie" ]] && "$nerd" end --cookie "$cookie"
+    ;;
+esac

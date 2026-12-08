@@ -13,6 +13,8 @@ xclip
 maim
 scrot
 fd-find
+ripgrep
+build-essential
 zathura
 autorandr
 xautolock
@@ -26,6 +28,8 @@ wget
 curl
 jq
 python3-pip
+pulseaudio-utils
+libnotify-bin
 xdotool
 neovim
 tmux

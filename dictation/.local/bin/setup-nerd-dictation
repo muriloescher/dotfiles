@@ -11,6 +11,7 @@ STATE_DIR="$HOME/.local/state/nerd-dictation"
 TMP_DIR="$(mktemp -d)"
 INSTALL_PT=0
 INSTALL_DE=0
+PTT_ONLY=0
 
 cleanup() {
   rm -rf "$TMP_DIR"
@@ -19,9 +20,11 @@ cleanup() {
 usage() {
   cat <<'EOF'
 Usage: setup-nerd-dictation [--with-pt] [--with-de]
+       setup-nerd-dictation --ptt-only
 
 Installs nerd-dictation plus Vosk models.
-English is always installed. Portuguese and German are optional.
+English is installed by default. Portuguese and German are optional.
+Use --ptt-only to install the lightweight English push-to-talk model.
 EOF
 }
 
@@ -87,6 +90,9 @@ normalize_default_model() {
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --ptt-only)
+      PTT_ONLY=1
+      ;;
     --with-pt)
       INSTALL_PT=1
       ;;
@@ -117,7 +123,24 @@ done
 
 mkdir -p "$BASE_DIR" "$MODELS_DIR" "$STATE_DIR"
 
-ensure_nerd_dictation
+if [ ! -x "$LOCAL_BIN_DIR/nerd-dictation" ] || ! python3 -c 'import vosk' 2>/dev/null; then
+  ensure_nerd_dictation
+fi
+
+if [ ! -d "$MODELS_DIR/en-ptt" ]; then
+  small_model=vosk-model-small-en-us-0.15
+  small_url="https://alphacephei.com/vosk/models/$small_model.zip"
+  if [ -f "$BASE_DIR/$small_model.zip" ]; then
+    small_url="file://$BASE_DIR/$small_model.zip"
+  fi
+  download_and_extract_model "$small_url" "$MODELS_DIR/en-ptt" "$small_model"
+fi
+
+if [ "$PTT_ONLY" -eq 1 ]; then
+  printf 'English push-to-talk model ready at %s\n' "$MODELS_DIR/en-ptt"
+  exit 0
+fi
+
 setup_english_model
 
 if [ "$INSTALL_PT" -eq 1 ] && [ ! -d "$MODELS_DIR/pt" ]; then
@@ -132,7 +155,7 @@ normalize_default_model
 
 printf 'nerd-dictation setup complete.\n'
 printf 'Installed models:\n'
-printf '  en -> %s\n' "$MODELS_DIR/en"
+printf '  en -> %s\n  en push-to-talk -> %s\n' "$MODELS_DIR/en" "$MODELS_DIR/en-ptt"
 if [ -d "$MODELS_DIR/pt" ]; then
   printf '  pt -> %s\n' "$MODELS_DIR/pt"
 fi

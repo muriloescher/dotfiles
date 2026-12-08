@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+
+cat <<'TABLE'
+TMUX CHEAT SHEET
+
+A session holds windows (tabs). Each window holds panes (splits).
+For keys below, press Ctrl+a, release it, then press the listed key.
+
+PANES
+  h / j / k / l     Focus a pane left / down / up / right
+  | / -             Split side by side / top and bottom
+  { / }             Swap pane with the previous / next one
+  Ctrl+arrow        Resize the pane. You can also drag its border.
+  z                 Zoom the pane or restore the splits
+  [                 Scrollback. Use j/k to move and q to leave.
+
+WINDOWS
+  c                 Open a new shell in a new window
+  0–9               Go to the numbered window
+  n / p             Go to the next / previous window
+  w                 Pick a window across sessions (Enter to open)
+  ,                 Rename the current window
+
+SESSIONS
+  d                 Detach and leave programs running
+  $                 Rename the current session
+  s                 Pick a session to switch to
+  /                 Show this sheet in tmux. Press q to close.
+
+FROM A SHELL
+  tmux new -s NAME     Create a session and give it NAME
+  tmux ls              List sessions
+  tmux attach -t NAME  Reattach to NAME from outside tmux
+  dev [DIRECTORY]      Open or reattach to your project workspace
+TABLE

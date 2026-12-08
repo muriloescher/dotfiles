@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+bin="$HOME/.local/bin"
+opt="$HOME/.local/opt"
+profile="${XDG_CONFIG_HOME:-$HOME/.config}/nvim-lazyvim"
+case "$(uname -m)" in
+  x86_64) arch=x86_64; tree_arch=x64 ;;
+  aarch64) arch=arm64; tree_arch=arm64 ;;
+  *) printf 'Unsupported architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
+esac
+
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+mkdir -p "$bin" "$opt" "$(dirname "$profile")"
+
+if [[ ! -x "$opt/nvim-0.12.7/bin/nvim" ]]; then
+  curl -fsSL "https://github.com/neovim/neovim/releases/download/v0.12.7/nvim-linux-$arch.tar.gz" -o "$tmp/nvim.tar.gz"
+  tar -xzf "$tmp/nvim.tar.gz" -C "$tmp"
+  mv -T "$tmp/nvim-linux-$arch" "$opt/nvim-0.12.7"
+fi
+if ! command -v lazygit >/dev/null && [[ ! -x "$bin/lazygit" ]]; then
+  curl -fsSL "https://github.com/jesseduffield/lazygit/releases/download/v0.67.0/lazygit_0.67.0_linux_$arch.tar.gz" -o "$tmp/lazygit.tar.gz"
+  tar -xzf "$tmp/lazygit.tar.gz" -C "$tmp" lazygit
+  install "$tmp/lazygit" "$bin/lazygit"
+fi
+if [[ ! -x "$bin/tree-sitter" ]] && ! command -v tree-sitter >/dev/null; then
+  curl -fsSL "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.2/tree-sitter-linux-$tree_arch.gz" -o "$tmp/tree-sitter.gz"
+  gzip -dc "$tmp/tree-sitter.gz" > "$tmp/tree-sitter"
+  install "$tmp/tree-sitter" "$bin/tree-sitter"
+fi
+if [[ ! -e "$profile" && ! -L "$profile" ]]; then
+  git clone --depth 1 https://github.com/LazyVim/starter "$profile"
+fi
+dotfiles=$(realpath "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../..")
+mkdir -p "$profile/lua/plugins"
+for plugin in dotfiles-explorer.lua dotfiles-keymaps.lua; do
+  target="$profile/lua/plugins/$plugin"
+  if [[ ! -e "$target" && ! -L "$target" ]]; then
+    ln -s "$dotfiles/nvim-lazyvim/lua/plugins/$plugin" "$target"
+  fi
+done
+codex="$bin/codex"
+if [[ ! -x "$codex" ]]; then
+  codex=$(command -v codex || true)
+fi
+if [[ -z "$codex" || "$(readlink -f "$codex")" == /usr/lib/chatgpt/resources/codex ]]; then
+  curl -fsSL https://chatgpt.com/codex/install.sh -o "$tmp/install-codex.sh"
+  CODEX_NON_INTERACTIVE=1 sh "$tmp/install-codex.sh"
+fi
+printf 'Run nvim-lazyvim once to install plugins, then use dev from a project.\n'

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "${1:-.}"
+root=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+name=$(basename "$root" | tr -c '[:alnum:]_-' '-')
+id=$(printf '%s' "$root" | sha256sum | cut -c1-10)
+session="dev-${name%-}-$id"
+export PATH="$HOME/.local/bin:$PATH"
+codex=$(command -v codex || true)
+if [[ -z "$codex" && -x /usr/lib/chatgpt/resources/codex ]]; then
+  codex=/usr/lib/chatgpt/resources/codex
+fi
+
+codex_args=()
+if [[ -n "$codex" && "$(readlink -f "$codex")" == /usr/lib/chatgpt/resources/codex ]]; then
+  codex_args+=(--no-daemon)
+fi
+
+if ! tmux has-session -t "=$session" 2>/dev/null; then
+  if [[ -z "$codex" || ! -x "$HOME/.local/opt/nvim-0.12.7/bin/nvim" ]]; then
+    printf 'Run setup-dev-tools first.\n' >&2
+    exit 1
+  fi
+  editor=$(tmux new-session -dP -F '#{pane_id}' -s "$session" -n edit -c "$root" \
+    "$HOME/.local/bin/nvim-lazyvim" .)
+  tmux split-window -h -d -l 45% -t "$editor" -c "$root" "$codex" "${codex_args[@]}"
+  tmux new-window -d -t "$session:" -n tests -c "$root"
+fi
+
+if [[ -n "${TMUX:-}" ]]; then
+  exec tmux switch-client -t "=$session"
+fi
+exec tmux attach-session -t "=$session"

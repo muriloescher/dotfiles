@@ -263,8 +263,10 @@ bindsym $mod+Shift+p exec --no-startup-id ~/.scripts/move-workspace-firefox-zoom
 bindsym $mod+Shift+u exec --no-startup-id ~/.scripts/move-workspace-firefox-zoom.py up
 
 # Voice dictation
-bindsym $mod+n exec --no-startup-id /home/murilo/.local/bin/nerd-dictation-start
-bindsym $mod+Shift+n exec --no-startup-id /home/murilo/.local/bin/nerd-dictation-stop
+bindsym $mod+n exec --no-startup-id ~/.local/bin/nerd-dictation-ptt start
+bindsym --release $mod+n exec --no-startup-id ~/.local/bin/nerd-dictation-ptt stop
+# bindsym $mod+n exec --no-startup-id /home/murilo/.local/bin/nerd-dictation-start
+# bindsym $mod+Shift+n exec --no-startup-id /home/murilo/.local/bin/nerd-dictation-stop
 
 # =========================
 # Window colors
